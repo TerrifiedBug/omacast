@@ -219,8 +219,9 @@ Item {
   // ---- Dev/test IPC: `omarchy-shell shell call <id> setQuery '12*7+3'`
 
   function setQuery(arg): string {
-    input.text = String(arg === undefined || arg === null ? "" : arg)
-    rebuild()
+    var next = String(arg === undefined || arg === null ? "" : arg)
+    if (input.text === next) rebuild()
+    else input.text = next
     return "ok"
   }
 
@@ -420,10 +421,11 @@ Item {
   }
 
   function semanticRows() {
-    if (!sources.config.semantic) return []
+    var suggestions = sources.semanticSearch.suggestions
+    if (!sources.config.semantic || !suggestions.length) return []
     var catalog = catalogByKey(false)
     var hidden = Model.hiddenMap(sources.store)
-    return sources.semanticSearch.suggestions.filter(function(s) { return !!catalog[s.key || s.id] && !hidden[s.key || s.id] }).map(function(s) {
+    return suggestions.filter(function(s) { return !!catalog[s.key || s.id] && !hidden[s.key || s.id] }).map(function(s) {
       var target = catalog[s.key || s.id]
       return Model.row({ key: "semantic:" + target.key, section: "semantic", title: target.title, subtitle: "Semantic suggestion · " + target.subtitle,
         primaryLabel: target.primaryLabel, payload: { kind: "semanticResult", targetKey: target.key } })
@@ -1578,7 +1580,10 @@ Item {
     interval: 350
     onTriggered: {
       if (!root.opened || !sources.config.semantic || root.parsedInput().scope !== "root") return
-      sources.semanticSearch.search(input.text, root.semanticCandidates())
+      var query = input.text
+      var semantic = sources.semanticSearch
+      var candidates = query.trim() && semantic.model.trim() ? root.semanticCandidates() : []
+      semantic.search(query, candidates)
     }
   }
 

@@ -499,10 +499,9 @@ function normalizeKeys(raw) {
   return out
 }
 
-function normalizeState(raw) {
-  var value = raw && typeof raw === "object" ? raw : ({})
+function normalizeUsage(raw) {
   var usage = ({})
-  var source = value.usage && typeof value.usage === "object" ? value.usage : ({})
+  var source = raw && typeof raw === "object" ? raw : ({})
 
   for (var key in source) {
     if (!USAGE_KEY.test(key)) continue
@@ -514,12 +513,17 @@ function normalizeState(raw) {
     if (typeof last !== "number" || !isFinite(last) || Math.floor(last) !== last || last < 0) continue
     usage[key] = { count: count, last: last }
   }
+  return usage
+}
+
+function normalizeState(raw) {
+  var value = raw && typeof raw === "object" ? raw : ({})
 
   var lastQuery = typeof value.lastQuery === "string" ? clip(value.lastQuery.replace(/[\x00-\x1f]+/g, " "), LAST_QUERY_LIMIT) : ""
 
   var next = Object.assign({}, value)
   next.version = 1
-  next.usage = usage
+  next.usage = normalizeUsage(value.usage)
   next.pins = normalizeKeys(value.pins)
   next.hidden = normalizeKeys(value.hidden)
   next.lastQuery = lastQuery
@@ -549,7 +553,7 @@ function aliasTarget(query, state) {
   var match = String(query || "").replace(/^\s+/, "").match(/^(\S+)(?:\s([\s\S]*))?$/)
   if (!match) return null
   var token = normalizeSearch(match[1])
-  var aliases = normalizeState(state).aliases
+  var aliases = normalizeAliases(state && typeof state === "object" ? state.aliases : null)
   var keys = Object.keys(aliases)
   for (var i = 0; i < keys.length; i++) {
     if (aliases[keys[i]] === token) return { key: keys[i], alias: aliases[keys[i]], argument: match[2] || "" }
@@ -650,7 +654,7 @@ function rememberQuery(state, text) {
 
 function hiddenMap(state) {
   var out = ({})
-  var list = normalizeState(state).hidden
+  var list = normalizeKeys(state && typeof state === "object" ? state.hidden : null)
   for (var i = 0; i < list.length; i++) out[list[i]] = true
   return out
 }
@@ -673,13 +677,14 @@ function cloneInto(source, section, order) {
 function emptyQueryRows(catalog, state, now) {
   var byKey = (catalog && catalog.byKey) || ({})
   var windows = (catalog && catalog.windowRows) || []
-  var current = normalizeState(state)
+  var current = state && typeof state === "object" ? state : ({})
   var out = []
   var pinned = ({})
   var hidden = hiddenMap(current)
+  var pins = normalizeKeys(current.pins)
 
-  for (var i = 0; i < current.pins.length; i++) {
-    var key = current.pins[i]
+  for (var i = 0; i < pins.length; i++) {
+    var key = pins[i]
     pinned[key] = true
     if (byKey[key] && !hidden[key]) out.push(cloneInto(byKey[key], "pinned", i))
   }
@@ -687,7 +692,7 @@ function emptyQueryRows(catalog, state, now) {
   var skip = ({})
   for (var p in pinned) skip[p] = true
   for (var h in hidden) skip[h] = true
-  var recents = recentKeys(current.usage, now, SECTION_CAPS.recent, skip)
+  var recents = recentKeys(normalizeUsage(current.usage), now, SECTION_CAPS.recent, skip)
   for (var r = 0; r < recents.length; r++) {
     if (byKey[recents[r]]) out.push(cloneInto(byKey[recents[r]], "recent", r))
   }

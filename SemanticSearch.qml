@@ -37,7 +37,7 @@ Item {
   function cancel() {
     generation++
     pending = null
-    rows = []
+    if (rows.length) rows = []
     errorValue = ""
     statusValue = enabled ? "empty" : "disabled"
     worker.cancel()
