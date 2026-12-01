@@ -20,11 +20,11 @@ local windows,active,activews={},nil,ws
 local function eq(a,b) assert(a==b,tostring(a).." != "..tostring(b)) end
 local function rejected(fn,pattern) local ok,err=pcall(fn); assert(not ok,"expected rejection"); assert(tostring(err):match(pattern),tostring(err)) end
 local function win(id)
- local w={stable_id=id,address="0x"..id,mapped=true,workspace=ws,at={x=100,y=100},size={width=400,height=300},floating=false,fullscreen=0}
+ local w={stable_id=string.format("%x",id),address="0x"..id,mapped=true,workspace=ws,at={x=100,y=100},size={width=400,height=300},floating=false,fullscreen=0}
  windows[#windows+1]=w; return w
 end
 local a,b,c=win(1),win(2),win(3); active=a
-local function frozen(w) return {address=w.address,stableId=tostring(w.stable_id),workspace=tostring(w.workspace.id)} end
+local function frozen(w) return {address=w.address,stableId=w.stable_id,workspace=tostring(w.workspace.id)} end
 local function target(w)
  local t={window=w,box={x=0,y=0,w=0,h=0}}
  function t:place(f) self.box=f; local selected=self.window; selected.at={x=f.x,y=f.y}; selected.size={width=f.w,height=f.h} end
@@ -171,9 +171,9 @@ eq(d.workspace,ws2); eq(d.floating,false); eq(ws2.tiled_layout,"dwindle")
 `))
 
 test('stale identities, unsupported operations and native failures reject without fake success', () => lua(`
-local t=frozen(a); a.stable_id=99
+local t=frozen(a); a.stable_id="63"
 rejected(function() W.act("left-half",t) end,"reused")
-a.stable_id=1; a.workspace=ws2
+a.stable_id="1"; a.workspace=ws2
 rejected(function() W.act("left-half",t) end,"changed workspace")
 a.workspace=ws
 rejected(function() W.act("not-an-action",t) end,"unsupported")
@@ -208,12 +208,24 @@ assert(W.act("next-space",nil)); eq(activews.id,12)
 assert(W.act("previous-space",nil)); eq(activews.id,11)
 `))
 
-test('first ownership adopts exact existing geometry and native hex identities', () => lua(`
+test('first ownership adopts exact geometry and preserves full-width native string identities', () => lua(`
 W.sessions={}; W.restore={}; W=dofile(BACKEND)
-a.stable_id=0x1800001b
+a.stable_id="ffffffffffffffff"
 ta.box={x=890,y=30,w=290,h=860}; tb.box={x=310,y=30,w=580,h=860}; tc.box={x=20,y=30,w=290,h=860}
 W.configure(config); recalc(); eq(ta.box.x,890); eq(tb.box.x,310); eq(tc.box.x,20)
-W.act("place-left",{address=a.address,stableId="1800001b",workspace="11"}); eq(ta.box.x,20); eq(tb.box.x,310)
+W.act("place-left",{address=a.address,stableId="ffffffffffffffff",workspace="11"}); eq(ta.box.x,20); eq(tb.box.x,310)
+`))
+
+test('workspace creation reconciles monitor assignments with native string window identities', () => lua(`
+config.workspaces={}; config.monitors={}
+W.configure(config)
+eq(ws2.tiled_layout,"dwindle")
+config.monitors["desc:Panel B"]="focus"
+events["workspace.created"](ws2)
+eq(ws2.tiled_layout,"lua:omacast-focus")
+W.act("left-half",frozen(a))
+eq(a.floating,true); eq(a.at.x,20); eq(a.size.width,580)
+W.act("restore",frozen(a)); eq(a.floating,false)
 `))
 
 test('layout messages, rows, variable areas and below targeting execute callbacks', () => lua(`
@@ -339,7 +351,7 @@ test('session cache preserves sparse group slots through VM and target reconstru
   fs.mkdirSync(path.join(runtime, 'hypr', 'test-instance'), { recursive: true })
   try {
     lua(`
-local d=win(4); c.group={members={c,d},current=c}; d.group=c.group
+local d=win(4); c.stable_id="ffffffffffffffff"; c.group={members={c,d},current=c}; d.group=c.group
 b.mapped=false; ctx.targets={ta,tc}; recalc()
 W.act("place-right",frozen(c)); eq(ta.box.x,310); eq(tc.box.x,890)
 local cache=os.getenv("XDG_RUNTIME_DIR").."/hypr/test-instance/omacast-window-slots"
@@ -358,7 +370,7 @@ eq(W.owned["11"].previous,"dwindle"); eq(ta.box.x,310); eq(tc.box.x,890)
 local after=assert(io.open(cache,"rb")); eq(after:read("*a"),bytes); after:close()
 -- Same address, new stable identity and no surviving group member: no slot
 -- inheritance. Default fill goes to the empty left slot, not saved right.
-c.stable_id=99; d.mapped=false; c.group=nil
+c.stable_id="63"; d.mapped=false; c.group=nil
 _G.OmacastWindows=nil; providers={}; ws.tiled_layout="scrolling"
 ta,tc=target(a),target(c); ctx.targets={ta,tc}
 W=dofile(BACKEND); W.configure(config); recalc()

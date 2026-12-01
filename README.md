@@ -137,9 +137,10 @@ The whole card stays horizontally centered, including the preview pane.
 
 ## Window management
 
-Enable Window management in Settings. It needs Hyprland's Lua layout API
-(`hl.layout.register`). Disable other workspace-layout controllers before
-enabling it. OmaCast leaves monitor scale, resolution and position alone.
+Enable Window management in Settings. It needs Hyprland 0.57 or newer with
+the Lua layout API (`hl.layout.register`) and hexadecimal string window IDs.
+Disable other workspace-layout controllers before enabling it. OmaCast leaves
+monitor scale, resolution and position alone.
 
 Search for a command, or select a window with `win` and use Ctrl+K.
 The palette captures its original window before taking keyboard focus.

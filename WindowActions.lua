@@ -1,6 +1,6 @@
 -- OmaCast native window commands. Geometry adapted from bjarneo/omarchy-workspace-layout
 -- Model.LUA_RUNTIME, copyright (c) 2026 Bjarne Oeverli, MIT (see NOTICE).
--- Native API: Hyprland efb50993780079460b0cbed1363e2166a2de1d9f.
+-- Native API: Hyprland 0.57.0 (0aa6745f705f2c4b0a5004eb019ef76e5bbdb426).
 local W = _G.OmacastWindows or { registered = {}, owned = {}, sessions = {}, serial = 0, restore = {} }
 _G.OmacastWindows = W
 -- Omarchy's keybinding scanner executes user config in standalone Lua with
@@ -15,7 +15,7 @@ local function key(ws)
   if ws.id < 0 then return "name:" .. ws.name end
   return tostring(ws.id)
 end
-local function sid(w) return w and w.stable_id and string.format("%x",w.stable_id) end
+local function sid(w) return w and w.stable_id end
 local function copy(a) local b = {}; for k,v in pairs(a) do b[k]=v end; return b end
 local function frame(w)
   return {x=w.at.x or w.at[1], y=w.at.y or w.at[2], w=w.size.width or w.size.x or w.size[1], h=w.size.height or w.size.y or w.size[2]}
